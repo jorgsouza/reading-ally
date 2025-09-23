@@ -4,8 +4,10 @@ services:
   ollama:
     image: ollama/ollama:latest
     container_name: ollama
-    # Em Linux, usar network_mode: host evita problemas de resolução DNS dentro do container
-    network_mode: host
+    # Para compatibilidade com macOS Docker Desktop, expor porta explicitamente.
+    # Em Linux, se preferir usar network_mode: host, comente a seção 'ports' e descomente 'network_mode: host'.
+    ports:
+      - "11434:11434"
     volumes:
       - ollama_data:/root/.ollama
     healthcheck:

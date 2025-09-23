@@ -5,6 +5,8 @@ import { parseFile, Chapter } from './services/fileParser';
 import { translateText } from './services/geminiService';
 import useTextToSpeech from './hooks/useTextToSpeech';
 import useDebounce from './hooks/useDebounce';
+import OllamaStatusBar from './components/OllamaStatusBar';
+import useOllamaStatus from './hooks/useOllamaStatus';
 
 type View = 'upload' | 'reading';
 
@@ -25,6 +27,7 @@ const App: React.FC = () => {
   const [translationCache, setTranslationCache] = useState<Map<string, string>>(new Map());
 
   const { speak, pause, resume, stop, isSpeaking, isPaused, supportedVoices, speechProgress } = useTextToSpeech();
+  const ollamaStatus = useOllamaStatus();
   
   // Debounce rapid navigation to prevent hitting API rate limits.
   const debouncedChunkIndex = useDebounce(currentChunkIndex, 500);
@@ -154,6 +157,7 @@ const App: React.FC = () => {
           </p>
         </header>
         <main className="bg-secondary rounded-xl shadow-2xl p-6 sm:p-8 transition-all duration-500 ease-in-out">
+          <OllamaStatusBar />
           {view === 'upload' ? (
             <FileUpload 
               onFileChange={handleFileChange} 

@@ -1,38 +1,88 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 # start_all.sh
-# Sobe Ollama via docker-compose, tenta puxar o modelo Qwen2.5:7b-instruct e inicia o frontend (npm run dev).
-# Uso: ./start_all.sh
+# Versão compatível com macOS (abre Docker Desktop se necessário) e Linux.
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT_DIR"
 
 echo "[start_all] Iniciando stack de serviços..."
 
-# Exemplos de variáveis de ambiente para controle de fallback do Ollama
-# Você pode ajustar ou exportar antes de rodar este script.
-# export OLLAMA_AUTO_PULL=true
-# export OLLAMA_FALLBACK_MODELS="qwen2.1-small,mistral-small"
+function ensure_docker_running() {
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "[start_all] docker não encontrado no PATH. Instale o Docker primeiro." >&2
+    return 1
+  fi
 
-# 1) Garantir docker ativo
-if ! command -v docker >/dev/null 2>&1; then
-  echo "[start_all] docker não encontrado no PATH. Instale o Docker primeiro." >&2
-  exit 1
-fi
+  if docker info >/dev/null 2>&1; then
+    return 0
+  fi
 
-if ! systemctl is-active --quiet docker 2>/dev/null; then
-  echo "[start_all] docker não está ativo. Tentando iniciar... (pode pedir sudo)"
-  sudo systemctl start docker
-fi
+  if [ "$(uname)" = "Darwin" ]; then
+    echo "[start_all] Docker não está respondendo. Tentando abrir Docker Desktop..."
+    if open -a Docker >/dev/null 2>&1; then
+      echo "[start_all] Aguardando Docker Desktop iniciar (até 120s)..."
+      waited=0
+      while ! docker info >/dev/null 2>&1; do
+        sleep 2
+        waited=$((waited+2))
+        if [ $waited -ge 120 ]; then
+          echo "[start_all] Timeout esperando Docker Desktop. Por favor abra o Docker manualmente." >&2
+          return 2
+        fi
+      done
+      return 0
+    else
+      echo "[start_all] Não foi possível abrir Docker Desktop automaticamente. Inicie o Docker manualmente." >&2
+      return 2
+    fi
+  fi
 
-# 2) Subir docker-compose
-echo "[start_all] Recriando containers com docker-compose..."
-docker-compose down || true
-if ! docker-compose up -d; then
-  echo "[start_all] Erro ao subir containers com docker-compose." >&2
-  docker-compose logs --tail 50
-  echo "Continuando para tentativa de iniciar frontend local mesmo assim..."
+  # Em sistemas Linux, tentamos systemctl, mas falha é aceitável
+  if command -v systemctl >/dev/null 2>&1; then
+    if ! systemctl is-active --quiet docker 2>/dev/null; then
+      echo "[start_all] docker não está ativo. Tentando iniciar via systemctl (pode pedir sudo)"
+      sudo systemctl start docker || true
+    fi
+  fi
+
+  # Se ainda não respondeu, falhe
+  if ! docker info >/dev/null 2>&1; then
+    echo "[start_all] Docker ainda não responde. Inicie o Docker e reexecute este script." >&2
+    return 3
+  fi
+  return 0
+}
+
+function dc_down() {
+  if docker compose version >/dev/null 2>&1; then
+    docker compose down || true
+  else
+    docker-compose down || true
+  fi
+}
+
+function dc_up() {
+  if docker compose version >/dev/null 2>&1; then
+    docker compose up -d
+  else
+    docker-compose up -d
+  fi
+}
+
+ensure_docker_running || exit 1
+
+echo "[start_all] Recriando containers com docker compose..."
+dc_down
+if ! dc_up; then
+  echo "[start_all] Erro ao subir containers com docker compose." >&2
+  if docker compose version >/dev/null 2>&1; then
+    docker compose logs --tail 50 || true
+  else
+    docker-compose logs --tail 50 || true
+  fi
+  echo "[start_all] Continuando para tentativa de iniciar frontend local mesmo assim..."
 fi
 
 # 3) Aguardar Ollama responder (timeout configurável)
@@ -102,7 +152,7 @@ if curl -sSf http://127.0.0.1:11434/ >/dev/null 2>&1; then
 
   if [ "$pulled" = true ]; then
     # Aguarda até o modelo aparecer em /api/tags (timeout), mostrando logs periódicos
-    echo "[start_all] Aguardando o modelo aparecer em /api/tags... (timeout=$max_wait s)"
+    echo "[start_all] Aguardando o modelo aparecer em /api/tags... (timeout=$MAX_WAIT s)"
     max_wait=1200
     waited=0
     found=false
