@@ -1,0 +1,5 @@
+{
+  "name": "Leitor Assistido com IA",
+  "description": "Faça o upload de documentos (.txt, .pdf, .epub) para uma experiência de leitura assistida. O aplicativo divide o texto, traduz para o idioma de sua escolha e lê a tradução em voz alta.",
+  "requestFramePermissions": []
+}
