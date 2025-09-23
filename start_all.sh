@@ -10,6 +10,11 @@ cd "$ROOT_DIR"
 
 echo "[start_all] Iniciando stack de serviços..."
 
+# Exemplos de variáveis de ambiente para controle de fallback do Ollama
+# Você pode ajustar ou exportar antes de rodar este script.
+# export OLLAMA_AUTO_PULL=true
+# export OLLAMA_FALLBACK_MODELS="qwen2.1-small,mistral-small"
+
 # 1) Garantir docker ativo
 if ! command -v docker >/dev/null 2>&1; then
   echo "[start_all] docker não encontrado no PATH. Instale o Docker primeiro." >&2
